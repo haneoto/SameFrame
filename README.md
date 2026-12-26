@@ -13,6 +13,20 @@
 
 ## 安装与运行
 
+### 直接使用
+
+从 [Releases](https://github.com/haneoto/SameFrame/releases) 下载 `SameFrame-vX.Y-win64.zip`，解压后运行 `SameFrame\SameFrame.exe`。
+
+程序需要 ffmpeg 与 ffprobe，发布包不内置。任选一种方式提供：
+
+- 将 `ffmpeg.exe`、`ffprobe.exe` 放到 `SameFrame.exe` 所在目录
+- 安装 ffmpeg 并加入 `PATH`
+- 设置环境变量 `VSHOT_FFMPEG`、`VSHOT_FFPROBE` 指向可执行文件
+
+ffmpeg 查找顺序：环境变量 `VSHOT_FFMPEG` / `VSHOT_FFPROBE` → `PATH` → 程序目录（源码根目录或 exe 所在目录）。
+
+### 从源码运行
+
 需要 Python 3.10+ 与 ffmpeg（含 ffprobe）。
 
 ```powershell
@@ -21,8 +35,6 @@ python app.py
 ```
 
 Windows 下也可双击 `启动.bat`：优先启动 `dist\SameFrame\SameFrame.exe`，否则用 `pythonw` 启动（不弹控制台）。
-
-ffmpeg 查找顺序：环境变量 `VSHOT_FFMPEG` / `VSHOT_FFPROBE` → `PATH` → 程序目录（源码根目录或 exe 所在目录）。
 
 ## 模式 A：多版本自动对齐
 
