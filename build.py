@@ -2,6 +2,7 @@
 
     python build.py              # 目录模式（启动快）
     python build.py --onefile    # 单文件模式
+    python build.py --no-ffmpeg  # 不附带 ffmpeg.exe / ffprobe.exe
 
 打包完成后：dist\\SameFrame\\SameFrame.exe 或 dist\\SameFrame.exe
 """
@@ -62,6 +63,7 @@ def write_version_file() -> Path:
 
 def main() -> int:
     onefile = "--onefile" in sys.argv
+    bundle_ffmpeg = "--no-ffmpeg" not in sys.argv
     if not ICON.is_file():
         print(f"警告：找不到图标 {ICON}，将使用默认图标")
 
@@ -94,7 +96,7 @@ def main() -> int:
         return code
 
     target = ROOT / "dist" / NAME
-    if target.is_dir():
+    if target.is_dir() and bundle_ffmpeg:
         # 目录模式：把 ffmpeg 一起带上，方便拷到没装 ffmpeg 的机器
         for tool in ("ffmpeg.exe", "ffprobe.exe"):
             found = shutil.which(tool)

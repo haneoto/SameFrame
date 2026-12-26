@@ -111,9 +111,12 @@ python -m vshot2 "D:\Videos\Show\*.mp4" -n 5 -o out --seed 7 -w 4
 pip install pyinstaller
 python build.py             # dist\SameFrame\SameFrame.exe（目录模式）
 python build.py --onefile   # dist\SameFrame.exe（单文件）
+python build.py --no-ffmpeg # 目录模式，不附带 ffmpeg/ffprobe
 ```
 
-目录模式会把 PATH 中的 `ffmpeg.exe`、`ffprobe.exe` 一并复制到 `dist\SameFrame\`。版本号在 `vshot2/config.py` 的 `APP_VERSION` 与 `APP_VERSION_TUPLE`。
+目录模式默认把 PATH 中的 `ffmpeg.exe`、`ffprobe.exe` 复制到 `dist\SameFrame\`；加 `--no-ffmpeg` 可跳过。版本号在 `vshot2/config.py` 的 `APP_VERSION` 与 `APP_VERSION_TUPLE`。
+
+推送 `v*` 标签会触发 GitHub Actions 自动测试、构建并发布 Release；发布包不内置 ffmpeg。
 
 ## 测试
 
