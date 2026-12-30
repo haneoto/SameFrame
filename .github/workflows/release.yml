@@ -84,11 +84,6 @@ jobs:
           ## 更新记录
           $changes
 
-          ## 功能
-          - 模式 A：同一集多版本自动对齐（音频对齐、镜头切点定位、逐帧比对）
-          - 模式 B：按帧号批量截图（批量导入、并发导出、统一画布、自定义命名）
-          - HDR 支持：SDR / HDR10 / HLG / HDR Vivid / HDR10+ / Dolby Vision
-
           使用：解压后运行 `SameFrame\SameFrame.exe`。需自行安装 ffmpeg（含 ffprobe），并加入 PATH 或设置环境变量 `VSHOT_FFMPEG` / `VSHOT_FFPROBE`。
           "@
           $notes | Set-Content -Path release-notes.md -Encoding utf8
