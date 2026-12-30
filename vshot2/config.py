@@ -12,8 +12,8 @@ ORG_NAME = "SameFrame"
 APP_ID = "SameFrame.VideoBatchScreenshot"
 
 # 版本号：界面显示用 APP_VERSION，exe 文件属性用 APP_VERSION_TUPLE（四段数字）。
-APP_VERSION = "2.0"
-APP_VERSION_TUPLE = (2, 0, 0, 0)
+APP_VERSION = "2.1"
+APP_VERSION_TUPLE = (2, 1, 0, 0)
 
 # 常见视频容器/封装格式（小写，含点）
 VIDEO_EXTENSIONS = frozenset(

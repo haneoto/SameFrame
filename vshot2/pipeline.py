@@ -483,7 +483,7 @@ def _probe_crop(v: Version, attempts: int = 5) -> ff.Crop | None:
 
 def detect_crops(versions: list[Version], ref_index: int = 0,
                  progress=None) -> None:
-    """探测各版本的有效画面区域（去黑边），供「统一画布」用。
+    """探测各版本的有效画面区域（去黑边），供「裁黑边」模式用。
 
     基准版先探测（多试几个点），其余版本探测失败时，按基准版的宽高比
     从画面中央推出一个等效裁切区域。同一集各版本的画面内容是一样的，
@@ -591,9 +591,11 @@ def export(versions: list[Version], points: list[Point], out_dir: str,
     def write_one(task) -> str | None:
         _, hit, path = task
         use_tm = tonemap and hit.version.info.is_hdr
+        # 「补黑边（模拟截屏）」保留整帧原样：不裁源黑边，只按比例缩放后补边。
+        crop = hit.version.crop if not keep_bars else None
         ok = ff.save_png(hit.version.path, hit.pts, path, tonemap=use_tm,
                          info=hit.version.info, canvas=canvas,
-                         crop=hit.version.crop, keep_bars=keep_bars,
+                         crop=crop, keep_bars=keep_bars,
                          sdr_nits=sdr_nits, hdr_method=hdr_method)
         if ok:
             hit.png = path
@@ -677,7 +679,7 @@ def run(paths: list[str], count: int = 5, out_dir: str = "output",
 
     written: list[str] = []
     if do_export:
-        if canvas is not None:
+        if canvas is not None and not keep_bars:
             detect_crops(versions, ref_index, progress)
         written = export(versions, points, out_dir, tonemap=tonemap,
                          progress=progress, canvas=canvas,

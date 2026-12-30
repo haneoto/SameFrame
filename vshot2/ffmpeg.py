@@ -673,13 +673,52 @@ class Crop:
         return self.width / self.height if self.height else 0.0
 
 
+# 黑边判定：解码成灰度后黑边像素应为 0 附近，且整行/整列几乎全是黑。
+# 不能用「行/列平均亮度低」：暗场画面边缘本来就发黑（实测均值 15~24、
+# 但仍有 4~70 的像素），按均值会被当成黑边裁掉，再放大后画面就偏了。
+_BLACK_PIXEL = 2       # 灰度 ≤ 2 视为黑
+_BLACK_ALLOW = 0.05    # 一行/列里允许的非黑像素比例（编码振铃）
+
+
+def content_bounds(frame: np.ndarray) -> Crop | None:
+    """从一帧灰度图找有效画面边界（排除四周纯黑边）。全黑帧返回 None。"""
+    if frame.ndim != 2 or not frame.size:
+        return None
+    dark = frame <= _BLACK_PIXEL
+    rows = np.flatnonzero(dark.mean(axis=1) < 1.0 - _BLACK_ALLOW)
+    cols = np.flatnonzero(dark.mean(axis=0) < 1.0 - _BLACK_ALLOW)
+    if not len(rows) or not len(cols):
+        return None
+    left = int(cols[0])
+    right = int(cols[-1])
+    top = int(rows[0])
+    bottom = int(rows[-1])
+    return Crop(right - left + 1, bottom - top + 1, left, top)
+
+
+def union_crop(a: Crop | None, b: Crop | None) -> Crop | None:
+    """两个有效画面区域的并集（包围盒）。"""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    left = min(a.left, b.left)
+    top = min(a.top, b.top)
+    right = max(a.left + a.width, b.left + b.width)
+    bottom = max(a.top + a.height, b.top + b.height)
+    return Crop(right - left, bottom - top, left, top)
+
+
 def detect_crop(path: str, width: int, height: int, at: float = 0.0,
-                seconds: float = 0.2, limit: int = 24) -> Crop | None:
+                seconds: float = 0.2) -> Crop | None:
     """探测有效画面区域，去掉四周黑边。探测不到返回 None。
 
     不用 cropdetect：它的 round 参数把宽高按 2 对齐**向下取整**，实测把
     817 行的画面报成 816，凭空少一行真实内容，各版本一缩放就差半像素。
-    这里直接解几帧灰度图，按行、列的均值找边界，精度就是像素本身。
+    这里直接解几帧灰度图，按行、列里「非黑像素」找边界，精度就是像素本身。
+
+    黑边要求整行/列几乎全是纯黑（见 `_BLACK_PIXEL` / `_BLACK_ALLOW`），
+    不是平均亮度低——暗场画面边缘发黑但仍有细节，不能当黑边裁掉。
 
     多帧取**并集**：单帧碰到暗场或纯色镜头会把边界算窄，取并集只会往外
     扩，不会把真实画面裁掉。`seconds` 秒（默认 0.2 秒 ≈ 5 帧）足够。
@@ -699,22 +738,12 @@ def detect_crop(path: str, width: int, height: int, at: float = 0.0,
     if len(data) < size:
         return None
 
-    left, top = width, height
-    right, bottom = -1, -1
+    bounds: Crop | None = None
     for off in range(0, len(data) - size + 1, size):
         frame = np.frombuffer(data[off:off + size], dtype=np.uint8)
         frame = frame.reshape(height, width)
-        rows = np.flatnonzero(frame.mean(axis=1) > limit)
-        cols = np.flatnonzero(frame.mean(axis=0) > limit)
-        if not len(rows) or not len(cols):
-            continue
-        left = min(left, int(cols[0]))
-        right = max(right, int(cols[-1]))
-        top = min(top, int(rows[0]))
-        bottom = max(bottom, int(rows[-1]))
-    if right < left or bottom < top:
-        return None
-    return Crop(right - left + 1, bottom - top + 1, left, top)
+        bounds = union_crop(bounds, content_bounds(frame))
+    return bounds
 
 
 # 小于这个厚度的黑边不裁：几像素的黑边多是编码/缩放残留，不是 letterbox
@@ -779,12 +808,15 @@ def probe_crop(info: VideoInfo, attempts: int = 5,
         # 避开片头片尾：那里常有纯黑或纯白，扫不出边界
         ratios = (0.18, 0.35, 0.5, 0.65, 0.82, 0.27, 0.43, 0.58, 0.73, 0.91)
         spots = [duration * r for r in ratios[:attempts]] if duration else [0.0]
+    bounds: Crop | None = None
     for t in spots:
         got = detect_crop(info.path, src_w, src_h, at=max(0.0, t), seconds=0.2)
         if got is None or got.width < 16 or got.height < 16:
             continue
-        return trim_small_bars(got, src_w, src_h)
-    return None
+        bounds = union_crop(bounds, got)
+    if bounds is None:
+        return None
+    return trim_small_bars(bounds, src_w, src_h)
 
 
 def content_filter(crop: Crop | None, w: int, h: int,

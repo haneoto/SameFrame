@@ -586,6 +586,30 @@ def test_small_bars():
           == ff.Crop(1900, 800, 20, 140))
 
 
+def test_content_bounds():
+    """黑边判定：只认纯黑整行/列，暗场画面边缘发黑不能误裁。"""
+    letter = np.zeros((1080, 1920), dtype=np.uint8)
+    letter[60:1020, :] = 40
+    letter[1020, :20] = 5  # 边界行少量编码振铃，仍算黑边
+    b = ff.content_bounds(letter)
+    check("上下 60 像素黑边裁准", b == ff.Crop(1920, 960, 0, 60), str(b))
+    check("裁完保留真实 letterbox",
+          ff.trim_small_bars(b, 1920, 1080) == ff.Crop(1920, 960, 0, 60))
+
+    dark = np.zeros((960, 1920), dtype=np.uint8)
+    dark[:, :32] = np.tile((np.arange(960) % 5).astype(np.uint8), (32, 1)).T
+    dark[:, 32:1888] = 90
+    dark[:, 1888:] = np.tile((np.arange(960) % 5).astype(np.uint8), (32, 1)).T
+    b2 = ff.content_bounds(dark)
+    check("暗场边缘发黑不当黑边", b2 == ff.Crop(1920, 960, 0, 0), str(b2))
+    check("整帧有效时不裁", ff.trim_small_bars(b2, 1920, 960) is None)
+
+    all_black = np.zeros((100, 100), dtype=np.uint8)
+    check("全黑帧返回 None", ff.content_bounds(all_black) is None)
+    u = ff.union_crop(ff.Crop(1600, 900, 200, 90), ff.Crop(1920, 960, 0, 60))
+    check("多帧并集取包围盒", u == ff.Crop(1920, 960, 0, 60), str(u))
+
+
 def test_crop_ratio():
     wide = ff.Crop(width=3840, height=1606, left=0, top=0)
     check("画幅比 3840x1606 ≈ 2.391", abs(wide.ratio - 2.391) < 0.001,
@@ -726,6 +750,7 @@ def main() -> int:
     test_decode_matrix()
     test_bit_depth_parse()
     test_small_bars()
+    test_content_bounds()
     test_crop_ratio()
     test_frame_naming()
     print("== 导出命名 ==")
